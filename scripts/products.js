@@ -1,4 +1,5 @@
 import { renderProductCards } from "./product-card.js";
+import { addToCart, getCart } from "./cart-storage.js";
 
 async function initProductsPage() {
   const grid = document.querySelector(".catalog-grid");
@@ -28,13 +29,52 @@ async function initProductsPage() {
       oldPrice: product.oldPrice === null ? null : Number(product.oldPrice),
     }));
 
+    function updateCartButtons() {
+      const cart = getCart();
+
+      document
+        .querySelectorAll('.catalog-grid [data-action="add-to-cart"]')
+        .forEach((button) => {
+          const card = button.closest(".product-card");
+          const productId = Number(card.dataset.id);
+
+          const isInCart = cart.some(
+            (product) => Number(product.id) === productId,
+          );
+
+          if (isInCart) {
+            button.textContent = "Уже в корзине";
+          } else {
+            button.textContent = "Добавить в корзину";
+          }
+        });
+    }
+
     renderProductCards(products, grid);
+    updateCartButtons();
 
     document.dispatchEvent(
       new CustomEvent("products:rendered", {
         detail: { filters },
       }),
     );
+
+    grid.addEventListener("click", (event) => {
+      const button = event.target.closest('[data-action="add-to-cart"]');
+
+      if (!button) return;
+
+      const card = button.closest(".product-card");
+      const productId = Number(card.dataset.id);
+
+      const product = products.find((item) => Number(item.id) === productId);
+
+      if (!product) return;
+
+      const isAdded = addToCart(product);
+
+      button.textContent = isAdded ? "Добавлено" : "Уже в корзине";
+    });
   } catch (error) {
     console.error("Ошибка загрузки каталога:", error);
 

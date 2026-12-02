@@ -273,7 +273,7 @@ input[type="radio"]:not(:checked):active {
   color: var(--color-accent);
 }
 .product-card__bottom {
-  padding: var(--space-xs) var(--space-xs) var(--space-sm) var(--space-sm);
+  padding: var(--space-sm);
 }
 .product-card__brand {
   opacity: 0.5;

@@ -106,8 +106,12 @@
   padding: 4rem 0;
   opacity: 0.5;
 }
-
-
+.card-cart{
+  padding: 0 8px 8px 8px;
+}
+.button-card{
+  width: 100%;
+}
 
 /* Адаптивность */
 @media (max-width: 1090px) {

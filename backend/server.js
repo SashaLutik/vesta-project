@@ -36,8 +36,8 @@ app.get("/api/health", async (req, res) => {
 
 /* Получение всех товаров */
 app.get("/api/products", async (req, res) => {
-    try {
-        const result = await pool.query(`
+  try {
+    const result = await pool.query(`
             SELECT
                 p.id,
                 p.name,
@@ -61,22 +61,23 @@ app.get("/api/products", async (req, res) => {
             ORDER BY p.id;
         `);
 
-        res.json(result.rows);
-    } catch (error) {
-        console.error("Ошибка получения товаров:", error.message);
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Ошибка получения товаров:", error.message);
 
-        res.status(500).json({
-            message: "Не удалось получить список товаров"
-        });
-    }
+    res.status(500).json({
+      message: "Не удалось получить список товаров",
+    });
+  }
 });
 
 /* Получение одного товара по ID */
 app.get("/api/products/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-        const result = await pool.query(`
+    const result = await pool.query(
+      `
             SELECT
                 p.id,
                 p.name,
@@ -98,84 +99,86 @@ app.get("/api/products/:id", async (req, res) => {
             LEFT JOIN categories c ON pc.category_id = c.id
             WHERE p.id = $1
             GROUP BY p.id;
-        `, [id]);
+        `,
+      [id],
+    );
 
-        if (result.rows.length === 0) {
-            return res.status(404).json({
-                message: "Товар не найден"
-            });
-        }
-
-        res.json(result.rows[0]);
-
-    } catch (error) {
-        console.error("Ошибка получения товара:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось получить товар"
-        });
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        message: "Товар не найден",
+      });
     }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error("Ошибка получения товара:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось получить товар",
+    });
+  }
 });
 
 /* Создание нового товара */
 app.post("/api/products", async (req, res) => {
-    const {
-        name,
-        brand,
-        price,
-        oldPrice = null,
-        discount = null,
-        image,
-        color = [],
-        material = [],
-        gender = [],
-        isSale = false,
-        category = []
-    } = req.body;
+  const {
+    name,
+    brand,
+    price,
+    oldPrice = null,
+    discount = null,
+    image,
+    color = [],
+    material = [],
+    gender = [],
+    isSale = false,
+    category = [],
+  } = req.body;
 
-    if (!name || !brand || price === undefined || !image) {
-        return res.status(400).json({
-            message: "Заполните обязательные поля: name, brand, price, image"
-        });
+  if (!name || !brand || price === undefined || !image) {
+    return res.status(400).json({
+      message: "Заполните обязательные поля: name, brand, price, image",
+    });
+  }
+
+  if (
+    !Array.isArray(category) ||
+    !Array.isArray(color) ||
+    !Array.isArray(material) ||
+    !Array.isArray(gender)
+  ) {
+    return res.status(400).json({
+      message: "Категории, цвета, материалы и пол должны быть массивами",
+    });
+  }
+
+  if (!Number.isFinite(Number(price)) || Number(price) < 0) {
+    return res.status(400).json({
+      message: "Цена должна быть неотрицательным числом",
+    });
+  }
+
+  let client;
+
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const categoryResult = await client.query(
+      "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
+      [category],
+    );
+
+    if (categoryResult.rows.length !== category.length) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        message: "Одна или несколько категорий не найдены",
+      });
     }
 
-    if (
-        !Array.isArray(category) ||
-        !Array.isArray(color) ||
-        !Array.isArray(material) ||
-        !Array.isArray(gender)
-    ) {
-        return res.status(400).json({
-            message: "Категории, цвета, материалы и пол должны быть массивами"
-        });
-    }
-
-    if (!Number.isFinite(Number(price)) || Number(price) < 0) {
-        return res.status(400).json({
-            message: "Цена должна быть неотрицательным числом"
-        });
-    }
-
-    let client;
-
-    try {
-        client = await pool.connect();
-        await client.query("BEGIN");
-
-        const categoryResult = await client.query(
-            "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
-            [category]
-        );
-
-        if (categoryResult.rows.length !== category.length) {
-            await client.query("ROLLBACK");
-
-            return res.status(400).json({
-                message: "Одна или несколько категорий не найдены"
-            });
-        }
-
-        const productResult = await client.query(`
+    const productResult = await client.query(
+      `
             INSERT INTO products (
                 name,
                 brand,
@@ -190,31 +193,37 @@ app.post("/api/products", async (req, res) => {
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             RETURNING id;
-        `, [
-            name,
-            brand,
-            price,
-            oldPrice,
-            discount,
-            image,
-            color,
-            material,
-            gender,
-            isSale
-        ]);
+        `,
+      [
+        name,
+        brand,
+        price,
+        oldPrice,
+        discount,
+        image,
+        color,
+        material,
+        gender,
+        isSale,
+      ],
+    );
 
-        const productId = productResult.rows[0].id;
+    const productId = productResult.rows[0].id;
 
-        const categoryIds = categoryResult.rows.map(item => item.id);
+    const categoryIds = categoryResult.rows.map((item) => item.id);
 
-        if (categoryIds.length > 0) {
-            await client.query(`
+    if (categoryIds.length > 0) {
+      await client.query(
+        `
                 INSERT INTO product_categories (product_id, category_id)
                 SELECT $1, unnest($2::int[]);
-            `, [productId, categoryIds]);
-        }
+            `,
+        [productId, categoryIds],
+      );
+    }
 
-        const newProduct = await client.query(`
+    const newProduct = await client.query(
+      `
             SELECT
                 p.id,
                 p.name,
@@ -236,111 +245,112 @@ app.post("/api/products", async (req, res) => {
             LEFT JOIN categories c ON pc.category_id = c.id
             WHERE p.id = $1
             GROUP BY p.id;
-        `, [productId]);
+        `,
+      [productId],
+    );
 
-        await client.query("COMMIT");
+    await client.query("COMMIT");
 
-        res.status(201).json(newProduct.rows[0]);
-
-    } catch (error) {
-        if (client) {
-            await client.query("ROLLBACK");
-        }
-
-        console.error("Ошибка создания товара:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось создать товар"
-        });
-
-    } finally {
-        if (client) {
-            client.release();
-        }
+    res.status(201).json(newProduct.rows[0]);
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK");
     }
+
+    console.error("Ошибка создания товара:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось создать товар",
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
 });
 
 /* Редактирование товара */
 app.put("/api/products/:id", async (req, res) => {
-    const { id } = req.params;
+  const { id } = req.params;
 
-    const {
-        name,
-        brand,
-        price,
-        oldPrice = null,
-        discount = null,
-        image,
-        color = [],
-        material = [],
-        gender = [],
-        isSale = false,
-        category = []
-    } = req.body;
+  const {
+    name,
+    brand,
+    price,
+    oldPrice = null,
+    discount = null,
+    image,
+    color = [],
+    material = [],
+    gender = [],
+    isSale = false,
+    category = [],
+  } = req.body;
 
-    if (!/^\d+$/.test(id)) {
-        return res.status(400).json({
-            message: "Некорректный ID товара"
-        });
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({
+      message: "Некорректный ID товара",
+    });
+  }
+
+  if (!name || !brand || price === undefined || !image) {
+    return res.status(400).json({
+      message: "Заполните обязательные поля",
+    });
+  }
+
+  if (
+    !Array.isArray(category) ||
+    !Array.isArray(color) ||
+    !Array.isArray(material) ||
+    !Array.isArray(gender)
+  ) {
+    return res.status(400).json({
+      message: "Категории, цвета, материалы и пол должны быть массивами",
+    });
+  }
+
+  if (!Number.isFinite(Number(price)) || Number(price) < 0) {
+    return res.status(400).json({
+      message: "Цена должна быть неотрицательным числом",
+    });
+  }
+
+  let client;
+
+  try {
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+
+    const existingProduct = await client.query(
+      "SELECT id FROM products WHERE id = $1",
+      [id],
+    );
+
+    if (existingProduct.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        message: "Товар не найден",
+      });
     }
 
-    if (!name || !brand || price === undefined || !image) {
-        return res.status(400).json({
-            message: "Заполните обязательные поля"
-        });
+    const categoryResult = await client.query(
+      "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
+      [category],
+    );
+
+    if (categoryResult.rows.length !== category.length) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        message: "Одна или несколько категорий не найдены",
+      });
     }
 
-    if (
-        !Array.isArray(category) ||
-        !Array.isArray(color) ||
-        !Array.isArray(material) ||
-        !Array.isArray(gender)
-    ) {
-        return res.status(400).json({
-            message: "Категории, цвета, материалы и пол должны быть массивами"
-        });
-    }
-
-    if (!Number.isFinite(Number(price)) || Number(price) < 0) {
-        return res.status(400).json({
-            message: "Цена должна быть неотрицательным числом"
-        });
-    }
-
-    let client;
-
-    try {
-        client = await pool.connect();
-
-        await client.query("BEGIN");
-
-        const existingProduct = await client.query(
-            "SELECT id FROM products WHERE id = $1",
-            [id]
-        );
-
-        if (existingProduct.rows.length === 0) {
-            await client.query("ROLLBACK");
-
-            return res.status(404).json({
-                message: "Товар не найден"
-            });
-        }
-
-        const categoryResult = await client.query(
-            "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
-            [category]
-        );
-
-        if (categoryResult.rows.length !== category.length) {
-            await client.query("ROLLBACK");
-
-            return res.status(400).json({
-                message: "Одна или несколько категорий не найдены"
-            });
-        }
-
-        await client.query(`
+    await client.query(
+      `
             UPDATE products
             SET
                 name = $1,
@@ -354,35 +364,40 @@ app.put("/api/products/:id", async (req, res) => {
                 gender = $9,
                 is_sale = $10
             WHERE id = $11;
-        `, [
-            name,
-            brand,
-            price,
-            oldPrice,
-            discount,
-            image,
-            color,
-            material,
-            gender,
-            isSale,
-            id
-        ]);
+        `,
+      [
+        name,
+        brand,
+        price,
+        oldPrice,
+        discount,
+        image,
+        color,
+        material,
+        gender,
+        isSale,
+        id,
+      ],
+    );
 
-        await client.query(
-            "DELETE FROM product_categories WHERE product_id = $1",
-            [id]
-        );
+    await client.query("DELETE FROM product_categories WHERE product_id = $1", [
+      id,
+    ]);
 
-        const categoryIds = categoryResult.rows.map(item => item.id);
+    const categoryIds = categoryResult.rows.map((item) => item.id);
 
-        if (categoryIds.length > 0) {
-            await client.query(`
+    if (categoryIds.length > 0) {
+      await client.query(
+        `
                 INSERT INTO product_categories (product_id, category_id)
                 SELECT $1, unnest($2::int[]);
-            `, [id, categoryIds]);
-        }
+            `,
+        [id, categoryIds],
+      );
+    }
 
-        const updatedProduct = await client.query(`
+    const updatedProduct = await client.query(
+      `
             SELECT
                 p.id,
                 p.name,
@@ -404,71 +419,69 @@ app.put("/api/products/:id", async (req, res) => {
             LEFT JOIN categories c ON pc.category_id = c.id
             WHERE p.id = $1
             GROUP BY p.id;
-        `, [id]);
+        `,
+      [id],
+    );
 
-        await client.query("COMMIT");
+    await client.query("COMMIT");
 
-        res.json(updatedProduct.rows[0]);
-
-    } catch (error) {
-        if (client) {
-            await client.query("ROLLBACK");
-        }
-
-        console.error("Ошибка редактирования товара:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось обновить товар"
-        });
-
-    } finally {
-        if (client) {
-            client.release();
-        }
+    res.json(updatedProduct.rows[0]);
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK");
     }
+
+    console.error("Ошибка редактирования товара:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось обновить товар",
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
 });
 
 /* Удаление товара */
 app.delete("/api/products/:id", async (req, res) => {
-    const { id } = req.params;
+  const { id } = req.params;
 
-    if (!/^\d+$/.test(id)) {
-        return res.status(400).json({
-            message: "Некорректный ID товара"
-        });
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({
+      message: "Некорректный ID товара",
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      "DELETE FROM products WHERE id = $1 RETURNING id, name",
+      [id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        message: "Товар не найден",
+      });
     }
 
-    try {
-        const result = await pool.query(
-            "DELETE FROM products WHERE id = $1 RETURNING id, name",
-            [id]
-        );
+    res.json({
+      message: "Товар успешно удалён",
+      product: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Ошибка удаления товара:", error.message);
 
-
-        if (result.rows.length === 0) {
-            return res.status(404).json({
-                message: "Товар не найден"
-            });
-        }
-
-        res.json({
-            message: "Товар успешно удалён",
-            product: result.rows[0]
-        });
-
-    } catch (error) {
-        console.error("Ошибка удаления товара:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось удалить товар"
-        });
-    }
+    res.status(500).json({
+      message: "Не удалось удалить товар",
+    });
+  }
 });
 
 /* Получение всех категорий */
 app.get("/api/categories", async (req, res) => {
-    try {
-        const result = await pool.query(`
+  try {
+    const result = await pool.query(`
             SELECT
                 id,
                 name,
@@ -477,27 +490,22 @@ app.get("/api/categories", async (req, res) => {
             ORDER BY id;
         `);
 
-        res.json(result.rows);
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Ошибка получения категорий:", error.message);
 
-    } catch (error) {
-        console.error("Ошибка получения категорий:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось получить список категорий"
-        });
-    }
+    res.status(500).json({
+      message: "Не удалось получить список категорий",
+    });
+  }
 });
 
 /* Получение данных для фильтров */
 app.get("/api/filters", async (req, res) => {
-    try {
-        const [
-            categoriesResult,
-            colorsResult,
-            brandsResult,
-            materialsResult
-        ] = await Promise.all([
-            pool.query(`
+  try {
+    const [categoriesResult, colorsResult, brandsResult, materialsResult] =
+      await Promise.all([
+        pool.query(`
                 SELECT
                     slug AS value,
                     name AS label
@@ -505,7 +513,7 @@ app.get("/api/filters", async (req, res) => {
                 ORDER BY id;
             `),
 
-            pool.query(`
+        pool.query(`
                 SELECT
                     item.value,
                     MIN(p.id) AS first_id
@@ -515,7 +523,7 @@ app.get("/api/filters", async (req, res) => {
                 ORDER BY first_id;
             `),
 
-            pool.query(`
+        pool.query(`
                 SELECT DISTINCT
                     LOWER(brand) AS value,
                     brand AS label
@@ -523,73 +531,72 @@ app.get("/api/filters", async (req, res) => {
                 ORDER BY value;
             `),
 
-            pool.query(`
+        pool.query(`
                 SELECT DISTINCT item.value
                 FROM products p
                 CROSS JOIN LATERAL unnest(p.material) AS item(value);
-            `)
-        ]);
+            `),
+      ]);
 
-        const materialsOrder = [
-            "вискоза",
-            "меринос",
-            "хлопок",
-            "полиэстер",
-            "шерсть",
-            "нейлон",
-            "велюр",
-            "кожа",
-            "эластан"
-        ];
+    const materialsOrder = [
+      "вискоза",
+      "меринос",
+      "хлопок",
+      "полиэстер",
+      "шерсть",
+      "нейлон",
+      "велюр",
+      "кожа",
+      "эластан",
+    ];
 
-        const materials = materialsResult.rows
-            .map(item => item.value)
-            .sort((a, b) => materialsOrder.indexOf(a) - materialsOrder.indexOf(b))
-            .map(value => ({
-                value,
-                label: value.charAt(0).toUpperCase() + value.slice(1)
-            }));
+    const materials = materialsResult.rows
+      .map((item) => item.value)
+      .sort((a, b) => materialsOrder.indexOf(a) - materialsOrder.indexOf(b))
+      .map((value) => ({
+        value,
+        label: value.charAt(0).toUpperCase() + value.slice(1),
+      }));
 
-        const brands = brandsResult.rows.map(item => ({
-            value: item.value,
-            label: item.label
-                .toLowerCase()
-                .replace(/\b\p{L}/gu, letter => letter.toUpperCase())
-        }));
+    const brands = brandsResult.rows.map((item) => ({
+      value: item.value,
+      label: item.label
+        .toLowerCase()
+        .replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()),
+    }));
 
-        res.json({
-            category: categoriesResult.rows,
+    res.json({
+      category: categoriesResult.rows,
 
-            gender: [
-                { value: "all", label: "Все", type: "radio" },
-                { value: "женское", label: "Женское", type: "radio" },
-                { value: "мужское", label: "Мужское", type: "radio" }
-            ],
+      gender: [
+        { value: "all", label: "Все", type: "radio" },
+        { value: "женское", label: "Женское", type: "radio" },
+        { value: "мужское", label: "Мужское", type: "radio" },
+      ],
 
-            color: colorsResult.rows.map(item => ({
-                value: item.value,
-                label: item.value.charAt(0).toUpperCase() + item.value.slice(1)
-            })),
+      color: colorsResult.rows.map((item) => ({
+        value: item.value,
+        label: item.value.charAt(0).toUpperCase() + item.value.slice(1),
+      })),
 
-            brand: brands,
+      brand: brands,
 
-            material: materials
-        });
+      material: materials,
+    });
+  } catch (error) {
+    console.error("Ошибка получения фильтров:", error.message);
 
-    } catch (error) {
-        console.error("Ошибка получения фильтров:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось получить данные фильтров"
-        });
-    }
+    res.status(500).json({
+      message: "Не удалось получить данные фильтров",
+    });
+  }
 });
 
 /* Получение популярных товаров и товаров со скидками */
 app.get("/api/featured", async (req, res) => {
-    try {
-        const [popularResult, saleResult] = await Promise.all([
-          pool.query(`
+  try {
+    const [popularResult, saleResult] = await Promise.all([
+      pool.query(`
                 SELECT
                     id,
                     image,
@@ -604,7 +611,7 @@ app.get("/api/featured", async (req, res) => {
                 ORDER BY id;
             `),
 
-          pool.query(`
+      pool.query(`
                 SELECT
                     id,
                     image,
@@ -619,20 +626,19 @@ app.get("/api/featured", async (req, res) => {
                 ORDER BY id
                 LIMIT 4;
             `),
-        ]);
+    ]);
 
-        res.json({
-            popular: popularResult.rows,
-            sale: saleResult.rows
-        });
+    res.json({
+      popular: popularResult.rows,
+      sale: saleResult.rows,
+    });
+  } catch (error) {
+    console.error("Ошибка получения подборок товаров:", error.message);
 
-    } catch (error) {
-        console.error("Ошибка получения подборок товаров:", error.message);
-
-        res.status(500).json({
-            message: "Не удалось получить подборки товаров"
-        });
-    }
+    res.status(500).json({
+      message: "Не удалось получить подборки товаров",
+    });
+  }
 });
 
 /* Запуск */

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../styles/reset.css" />
+    <link rel="stylesheet" href="../styles/base.css" />
+    <link rel="stylesheet" href="../styles/components.css" />
+    <link rel="stylesheet" href="../styles/pages/cart.css" />
+    <title>Vesta | Корзина</title>
+  </head>
+  <body>
+    <header class="header">
+      <div class="header-top">
+        <div class="container header-container">
+          <a href="../index.html">
+            <img src="../assets/images/icons/brand-logo.svg" alt="logo" />
+          </a>
+          <div class="header-burger header-burger--top">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="header-top__actions">
+            <button
+              class="header-top__close"
+              type="button"
+              aria-label="Закрыть меню"
+            >
+              ✕
+            </button>
+            <nav class="main-nav" aria-label="Основное меню верхней панели">
+              <ul class="main-nav__list">
+                <li class="main-nav__item main-nav__item--decoration">
+                  <a href="catalog.html">Каталог</a>
+                </li>
+                <li class="main-nav__item">
+                  <a href="#">
+                    <svg class="main-nav-icon" width="22" height="22">
+                      <use
+                        href="../assets/images/icons/header-sprite.svg#icon-fav"
+                      ></use>
+                    </svg>
+                    <span class="main-nav__label">Избранное</span>
+                  </a>
+                </li>
+                <li class="main-nav__item main-nav__item--decoration">
+                  <a href="./cart.html">
+                    <svg
+                      class="main-nav-icon main-nav__item--active"
+                      width="22"
+                      height="22"
+                    >
+                      <use
+                        href="../assets/images/icons/header-sprite.svg#icon-cart"
+                      ></use>
+                    </svg>
+                    <span class="main-nav__label main-nav__item--active"
+                      >Корзина</span
+                    >
+                  </a>
+                </li>
+              </ul>
+            </nav>
+            <a
+              href="./login.html"
+              class="button button--theme_light header-top__login"
+              >Войти</a
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="header-bottom">
+        <div class="container header-container">
+          <nav class="nav-links" aria-label="Категории товаров">
+            <div class="header-burger header-burger--bottom">
+              <span></span><span></span><span></span>
+            </div>
+            <ul class="nav-links__list">
+              <li class="nav-links__item"><a href="#">Новинки</a></li>
+              <li class="nav-links__item"><a href="#">Одежда</a></li>
+              <li class="nav-links__item"><a href="#">Обувь</a></li>
+              <li class="nav-links__item"><a href="#">Аксессуары</a></li>
+              <li class="nav-links__item"><a href="#">Спорт</a></li>
+              <li class="nav-links__item"><a href="#">Красота</a></li>
+              <li class="nav-links__item"><a href="#">Дом</a></li>
+              <li class="nav-links__item nav-links__item--sale">
+                <a href="#">Скидки</a>
+              </li>
+            </ul>
+          </nav>
+          <div class="search-bar">
+            <input
+              type="search"
+              id="site-search"
+              class="search-bar__input"
+              aria-label="Поиск товаров"
+              placeholder="Искать одежду, обувь, аксессуары..."
+            />
+            <button class="search-bar__button">
+              <img src="../assets/images/icons/search-icon.svg" alt="" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="main">
+      <div class="container cart-container">
+        <section class="product-list">
+          <h3>Корзина</h3>
+          <div class="product-list__items" id="cart-items"></div>
+          <p class="cart-empty" id="cart-empty" hidden>
+            Ваша корзина пока пуста
+          </p>
+        </section>
+        <section class="order">
+          <h4>Итого: <span id="cart-total">0 ₽</span></h4>
+          <button class="button button--theme_dark" type="button" id="checkout-button">Оформить заказ</button>
+        </section>
+      </div>
+    </main>
+    <footer class="footer">
+      <div class="footer-top">
+        <div class="container footer-container-top">
+          <div class="footer-top__info">
+            <div class="footer-top__brand">
+              <img src="../assets/images/icons/brand-logo.svg" alt="logo" />
+              <ul class="footer-socials">
+                <li class="footer-socials__item">
+                  <a href="#" aria-label="telegram">
+                    <svg class="social-icon" width="32" height="32">
+                      <use
+                        href="../assets/images/icons/socials-sprite.svg#icon-telegram"
+                      ></use>
+                    </svg>
+                  </a>
+                </li>
+                <li class="footer-socials__item">
+                  <a href="#" aria-label="tiktok">
+                    <svg class="social-icon" width="32" height="32">
+                      <use
+                        href="../assets/images/icons/socials-sprite.svg#icon-tiktok"
+                      ></use>
+                    </svg>
+                  </a>
+                </li>
+                <li class="footer-socials__item">
+                  <a href="#" aria-label="vk">
+                    <svg class="social-icon" width="32" height="32">
+                      <use
+                        href="../assets/images/icons/socials-sprite.svg#icon-vk"
+                      ></use>
+                    </svg>
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div class="footer-top__contacts">
+              <a href="#">8 (800) 300-00-00</a>
+              <a href="#">vesta@ya.ru</a>
+            </div>
+          </div>
+
+          <div class="footer-top__nav">
+            <ul class="footer-nav">
+              <li class="footer-nav__item">
+                <a href="#">Мои заказы</a>
+              </li>
+              <li class="footer-nav__item">
+                <a href="#">Доставка</a>
+              </li>
+              <li class="footer-nav__item">
+                <a href="#">Правила возврата</a>
+              </li>
+              <li class="footer-nav__item">
+                <a href="#">О компании</a>
+              </li>
+              <li class="footer-nav__item">
+                <a href="#">Оферта</a>
+              </li>
+              <li class="footer-nav__item">
+                <a href="#">Наши контакты</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="container footer-container-bottom">
+          <div class="footer-bottom__legal">
+            <a href="#" class="footer-bottom__links small-text">
+              Пользовательское соглашение
+            </a>
+            <a href="#" class="footer-bottom__links small-text">
+              Политика по работе с персональными данными
+            </a>
+            <a href="#" class="footer-bottom__links small-text">
+              Служба поддержки
+            </a>
+          </div>
+          <div class="footer-bottom__copyright small-text">
+            © 2026 VESTA все права защищены
+          </div>
+        </div>
+      </div>
+    </footer>
+    <script type="module" src="../scripts/cart.js"></script>
+  </body>
+</html>
