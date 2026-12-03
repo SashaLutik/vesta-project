@@ -54,7 +54,28 @@ async function loadProduct() {
     alert(error.message);
   }
 }
+async function checkAdmin() {
+  const token = localStorage.getItem("token");
 
+  if (!token) return false;
+
+  try {
+    const response = await fetch("http://localhost:5000/api/me", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) return false;
+
+    const user = await response.json();
+
+    return user.role === "admin";
+  } catch (error) {
+    console.error("Ошибка проверки роли:", error);
+    return false;
+  }
+}
 /* Удаление товара */
 const deleteButton = document.getElementById("delete-product");
 
@@ -64,10 +85,14 @@ deleteButton.addEventListener("click", async () => {
   if (!isConfirmed) return;
 
   try {
+    const token = localStorage.getItem("token");
     const response = await fetch(
       `http://localhost:5000/api/products/${productId}`,
       {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       },
     );
 
@@ -79,7 +104,7 @@ deleteButton.addEventListener("click", async () => {
 
     alert("Товар успешно удалён");
 
-    window.location.href = "catalog.html";
+    window.location.href = "admin.html";
   } catch (error) {
     console.error("Ошибка удаления товара:", error);
     alert(error.message);
@@ -173,12 +198,14 @@ form.addEventListener("submit", async (event) => {
   };
 
   try {
+    const token = localStorage.getItem("token");
     const response = await fetch(
       `http://localhost:5000/api/products/${productId}`,
       {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(productData),
       },
@@ -232,6 +259,16 @@ async function loadCategories() {
 }
 
 async function init() {
+  const adminActions = document.getElementById("admin-actions");
+
+  adminActions.hidden = true;
+
+  const isAdmin = await checkAdmin();
+
+  if (isAdmin) {
+    adminActions.hidden = false;
+  }
+
   await loadCategories();
   await loadProduct();
 }

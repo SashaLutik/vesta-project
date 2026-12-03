@@ -39,3 +39,6 @@ h2 {
   align-items: center;
   gap: 16px;
 }
+#admin-actions[hidden] {
+  display: none !important;
+}

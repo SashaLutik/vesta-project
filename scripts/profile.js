@@ -30,6 +30,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector("#profile-login-value").textContent = user.login;
     document.querySelector("#profile-email-value").textContent = user.email;
 
+    /* панель управления */
+    if (user.role === "admin") {
+      const menuList = document.querySelector(".menu-list");
+
+      const adminItem = document.createElement("li");
+      adminItem.classList.add("menu-list__item");
+
+      adminItem.innerHTML = `
+    <a href="./admin.html" class="menu-action">
+      Панель управления
+    </a>
+  `;
+
+      menuList.insertBefore(
+        adminItem,
+        menuList.querySelector("#logout-button").parentElement,
+      );
+    }
     /* Выход из аккаунта */
     document.querySelector("#logout-button").addEventListener("click", () => {
       localStorage.removeItem("token");

@@ -1,6 +1,13 @@
 import { getCart, removeFromCart } from "./cart-storage.js";
 import { formatPrice } from "./product-card.js";
 
+const token = localStorage.getItem("token");
+const user = localStorage.getItem("user");
+
+if (!token || !user) {
+  window.location.replace("./login.html");
+}
+
 const cartItems = document.querySelector("#cart-items");
 const cartEmpty = document.querySelector("#cart-empty");
 const cartTotal = document.querySelector("#cart-total");

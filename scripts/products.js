@@ -64,6 +64,15 @@ async function initProductsPage() {
 
       if (!button) return;
 
+      const token = localStorage.getItem("token");
+      const user = localStorage.getItem("user");
+
+      if (!token || !user) {
+        alert("Чтобы добавить товар в корзину, необходимо войти в аккаунт");
+        window.location.href = "./login.html";
+        return;
+      }
+
       const card = button.closest(".product-card");
       const productId = Number(card.dataset.id);
 
@@ -72,6 +81,12 @@ async function initProductsPage() {
       if (!product) return;
 
       const isAdded = addToCart(product);
+
+      if (isAdded === null) {
+        alert("Необходимо авторизоваться");
+        window.location.href = "./login.html";
+        return;
+      }
 
       button.textContent = isAdded ? "Добавлено" : "Уже в корзине";
     });

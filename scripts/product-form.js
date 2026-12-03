@@ -85,10 +85,12 @@ form.addEventListener("submit", async (event) => {
   };
 
   try {
+    const token = localStorage.getItem("token");
     const response = await fetch("http://localhost:5000/api/products", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(productData),
     });
@@ -98,8 +100,6 @@ form.addEventListener("submit", async (event) => {
     if (!response.ok) {
       throw new Error(result.message || "Не удалось создать товар");
     }
-
-    console.log("Товар успешно создан:", result);
 
     form.reset();
     closeModal();
