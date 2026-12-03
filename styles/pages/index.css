@@ -1,6 +1,6 @@
 /* Основная область */
 .main {
-  padding-top: 8.5625rem;
+  padding-top: 117px;
 }
 
 /* Общие отступы секций */
@@ -14,14 +14,14 @@
 /* Hero-слайдер */
 .hero {
   position: relative;
-  height: calc(100vh - 8.5625rem);
+  height: calc(100vh - 117px);
   min-height: 0;
   overflow: hidden;
   background-color: #d6d1ca;
 }
 @supports (height: 100svh) {
   .hero {
-    height: calc(100svh - 8.5625rem);
+    height: calc(100svh - 117px);
   }
 }
 .hero__slider {

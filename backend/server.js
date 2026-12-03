@@ -54,6 +54,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+/* ------ */
 /* Регистрация пользователя */
 app.post("/api/register", async (req, res) => {
   const { name, login, email, password } = req.body;
@@ -202,6 +203,7 @@ app.get("/api/me", authenticateToken, async (req, res) => {
     });
   }
 });
+/* ------ */
 
 /* ------ */
 /* Получение всех товаров */
@@ -662,6 +664,7 @@ app.delete(
 );
 /* ------ */
 
+/* ------ */
 /* Получение всех категорий */
 app.get("/api/categories", async (req, res) => {
   try {
@@ -824,6 +827,304 @@ app.get("/api/featured", async (req, res) => {
     });
   }
 });
+/* ------ */
+
+/* ------ */
+/* Оформление заказа */
+app.post("/api/orders", authenticateToken, async (req, res) => {
+  const { items } = req.body;
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({
+      message: "Корзина пуста",
+    });
+  }
+
+  const productIds = [...new Set(items.map((item) => Number(item.id)))];
+
+  if (productIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+    return res.status(400).json({
+      message: "Некорректные данные товаров",
+    });
+  }
+
+  let client;
+
+  try {
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+
+    const productsResult = await client.query(
+      `SELECT id, name, price
+       FROM products
+       WHERE id = ANY($1::int[])`,
+      [productIds],
+    );
+
+    if (productsResult.rows.length !== productIds.length) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        message: "Один или несколько товаров не найдены",
+      });
+    }
+
+    const orderResult = await client.query(
+      `INSERT INTO orders (user_id, total_price)
+       SELECT $1, SUM(price)
+       FROM products
+       WHERE id = ANY($2::int[])
+       RETURNING id, total_price, status, created_at`,
+      [req.user.id, productIds],
+    );
+
+    const order = orderResult.rows[0];
+
+    await client.query(
+      `INSERT INTO order_items (order_id, product_id, price_at_purchase)
+       SELECT $1, id, price
+       FROM products
+       WHERE id = ANY($2::int[])`,
+      [order.id, productIds],
+    );
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      message: "Заказ успешно оформлен",
+      order: {
+        ...order,
+        items: productsResult.rows,
+      },
+    });
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK");
+    }
+
+    console.error("Ошибка оформления заказа:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось оформить заказ",
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+});
+
+/* Получение заказов текущего пользователя */
+app.get("/api/orders/my", authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+         o.id,
+         o.total_price,
+         o.status,
+         o.created_at,
+         COALESCE(
+           json_agg(
+             json_build_object(
+               'id', p.id,
+               'name', p.name,
+               'brand', p.brand,
+               'image', p.image,
+               'price', oi.price_at_purchase
+             )
+           ) FILTER (WHERE p.id IS NOT NULL),
+           '[]'::json
+         ) AS items
+       FROM orders o
+       LEFT JOIN order_items oi ON o.id = oi.order_id
+       LEFT JOIN products p ON oi.product_id = p.id
+       WHERE o.user_id = $1
+       GROUP BY o.id
+       ORDER BY o.created_at DESC`,
+      [req.user.id],
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Ошибка получения заказов:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось получить заказы",
+    });
+  }
+});
+
+/* отмена заказа */
+app.patch("/api/orders/:id/cancel", authenticateToken, async (req, res) => {
+  const orderId = Number(req.params.id);
+
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    return res.status(400).json({
+      message: "Некорректный номер заказа",
+    });
+  }
+
+  try {
+    const order = await pool.query(
+      `SELECT id, status
+       FROM orders
+       WHERE id = $1 AND user_id = $2`,
+      [orderId, req.user.id],
+    );
+
+    if (order.rows.length === 0) {
+      return res.status(404).json({
+        message: "Заказ не найден",
+      });
+    }
+
+    if (order.rows[0].status !== "Ожидает подтверждения") {
+      return res.status(400).json({
+        message: "Этот заказ уже нельзя отменить",
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE orders
+       SET status = 'Отменён'
+       WHERE id = $1 AND user_id = $2
+       RETURNING id, status`,
+      [orderId, req.user.id],
+    );
+
+    res.json({
+      message: "Заказ успешно отменён",
+      order: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Ошибка отмены заказа:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось отменить заказ",
+    });
+  }
+});
+
+/* редактирование заказа */
+app.put("/api/orders/:id", authenticateToken, async (req, res) => {
+  const orderId = Number(req.params.id);
+  const { items } = req.body;
+
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    return res.status(400).json({
+      message: "Некорректный номер заказа",
+    });
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({
+      message: "В заказе должен быть хотя бы один товар",
+    });
+  }
+
+  const productIds = [...new Set(items.map((item) => Number(item.id)))];
+
+  if (
+    productIds.length !== items.length ||
+    productIds.some((id) => !Number.isInteger(id) || id <= 0)
+  ) {
+    return res.status(400).json({
+      message: "Некорректный список товаров",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const orderResult = await client.query(
+      `SELECT id, status
+       FROM orders
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [orderId, req.user.id],
+    );
+
+    if (orderResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        message: "Заказ не найден",
+      });
+    }
+
+    if (orderResult.rows[0].status !== "Ожидает подтверждения") {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        message: "Этот заказ уже нельзя редактировать",
+      });
+    }
+
+    const productsResult = await client.query(
+      `SELECT id, name, brand, image, price
+       FROM products
+       WHERE id = ANY($1::int[])`,
+      [productIds],
+    );
+
+    if (productsResult.rows.length !== productIds.length) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        message: "Некоторые товары не найдены",
+      });
+    }
+
+    const totalPrice = productsResult.rows.reduce(
+      (sum, product) => sum + Number(product.price),
+      0,
+    );
+
+    await client.query("DELETE FROM order_items WHERE order_id = $1", [
+      orderId,
+    ]);
+
+    for (const product of productsResult.rows) {
+      await client.query(
+        `INSERT INTO order_items (order_id, product_id, price_at_purchase)
+         VALUES ($1, $2, $3)`,
+        [orderId, product.id, product.price],
+      );
+    }
+
+    const updatedOrder = await client.query(
+      `UPDATE orders
+       SET total_price = $1
+       WHERE id = $2
+       RETURNING id, total_price, status, created_at`,
+      [totalPrice, orderId],
+    );
+
+    await client.query("COMMIT");
+
+    res.json({
+      message: "Заказ успешно обновлён",
+      order: {
+        ...updatedOrder.rows[0],
+        items: productsResult.rows,
+      },
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Ошибка редактирования заказа:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось изменить заказ",
+    });
+  } finally {
+    client.release();
+  }
+});
+/* ------ */
 
 /* Запуск */
 const PORT = process.env.PORT || 5000;

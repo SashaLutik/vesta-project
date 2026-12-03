@@ -1,4 +1,4 @@
-import { getCart, removeFromCart } from "./cart-storage.js";
+import { getCart, removeFromCart, saveCart } from "./cart-storage.js";
 import { formatPrice } from "./product-card.js";
 
 const token = localStorage.getItem("token");
@@ -11,6 +11,25 @@ if (!token || !user) {
 const cartItems = document.querySelector("#cart-items");
 const cartEmpty = document.querySelector("#cart-empty");
 const cartTotal = document.querySelector("#cart-total");
+const checkoutButton = document.querySelector("#checkout-button");
+const editingOrderId = sessionStorage.getItem("editingOrderId");
+const isEditingOrder = Boolean(editingOrderId);
+
+let editingOrderItems = [];
+
+if (isEditingOrder) {
+  try {
+    editingOrderItems = JSON.parse(
+      sessionStorage.getItem("editingOrderItems") || "[]",
+    );
+  } catch (error) {
+    console.error("Ошибка загрузки редактируемого заказа:", error);
+  }
+}
+
+function getDisplayedItems() {
+  return isEditingOrder ? editingOrderItems : getCart();
+}
 
 function createCartItem(product) {
   const item = document.createElement("div");
@@ -88,8 +107,69 @@ function createCartItem(product) {
   return item;
 }
 
+/* Оформление заказа или сохранение изменений */
+checkoutButton.addEventListener("click", async () => {
+  const cart = getDisplayedItems();
+
+  if (cart.length === 0) {
+    alert("В заказе должен быть хотя бы один товар");
+    return;
+  }
+
+  try {
+    checkoutButton.disabled = true;
+
+    const response = await fetch(
+      isEditingOrder
+        ? `http://localhost:5000/api/orders/${editingOrderId}`
+        : "http://localhost:5000/api/orders",
+      {
+        method: isEditingOrder ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          items: cart.map((product) => ({
+            id: product.id,
+          })),
+        }),
+      },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Не удалось сохранить заказ");
+    }
+
+    if (isEditingOrder) {
+      sessionStorage.removeItem("editingOrderId");
+      sessionStorage.removeItem("editingOrderItems");
+
+      alert("Заказ успешно обновлён!");
+    } else {
+      saveCart([]);
+      alert("Заказ успешно оформлен!");
+    }
+
+    window.location.href = "./orders.html";
+  } catch (error) {
+    console.error("Ошибка сохранения заказа:", error);
+    alert(error.message);
+  } finally {
+    checkoutButton.disabled = getDisplayedItems().length === 0;
+  }
+});
+
 function renderCart() {
-  const cart = getCart();
+  const cart = getDisplayedItems();
+
+  checkoutButton.disabled = cart.length === 0;
+
+  checkoutButton.textContent = isEditingOrder
+    ? "Сохранить изменения"
+    : "Оформить заказ";
 
   cartItems.replaceChildren();
 
@@ -109,7 +189,7 @@ function renderCart() {
 
   cartItems.append(fragment);
 
-  const total = cart.reduce((sum, product) => sum + product.price, 0);
+  const total = cart.reduce((sum, product) => sum + Number(product.price), 0);
 
   cartTotal.textContent = formatPrice(total);
 }
@@ -119,7 +199,19 @@ cartItems.addEventListener("click", (event) => {
 
   if (!button) return;
 
-  removeFromCart(button.dataset.id);
+  if (isEditingOrder) {
+    editingOrderItems = editingOrderItems.filter(
+      (product) => Number(product.id) !== Number(button.dataset.id),
+    );
+
+    sessionStorage.setItem(
+      "editingOrderItems",
+      JSON.stringify(editingOrderItems),
+    );
+  } else {
+    removeFromCart(button.dataset.id);
+  }
+
   renderCart();
 });
 
