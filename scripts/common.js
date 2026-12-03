@@ -86,3 +86,51 @@ window.addEventListener("resize", () => {
     setMenu(bottomMenu, bottomBurger, false);
   }
 });
+
+// Авторизация и ссылка в шапке
+async function updateAuthLink() {
+  const authLink = $("#auth-link");
+  const favLink = $("#fav-link");
+
+  if (!authLink) return;
+  if (!favLink) return;
+
+  const loginUrl = authLink.dataset.loginUrl;
+  const profileUrl = authLink.dataset.profileUrl;
+  const loginFavUrl = favLink.dataset.loginUrl;
+  const favUrl = favLink.dataset.favUrl;
+  const token = localStorage.getItem("token");
+
+  if (!token) {
+    authLink.textContent = "Войти";
+    authLink.href = loginUrl;
+    favLink.href = loginFavUrl;
+    return;
+  }
+
+  try {
+    const response = await fetch("http://localhost:5000/api/me", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+
+      authLink.textContent = "Войти";
+      authLink.href = loginUrl;
+      favLink.href = loginFavUrl;
+      return;
+    }
+
+    authLink.textContent = "Профиль";
+    authLink.href = profileUrl;
+    favLink.href = favUrl;
+  } catch (error) {
+    console.error("Ошибка проверки авторизации:", error);
+  }
+}
+
+updateAuthLink();

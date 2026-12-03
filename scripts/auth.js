@@ -50,27 +50,79 @@ function resetPasswordToggles(form) {
   });
 }
 
+
 /* Обработка отправки формы */
 function initFormSubmit(form) {
-  form.addEventListener("submit", (event) => {
-    if (!form.checkValidity()) {
-      event.preventDefault();
-      return;
-    }
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    alert("Форма успешно отправлена");
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
 
-    form.reset();
-    resetPasswordToggles(form);
+    const formData = new FormData(form);
 
-    const repeat = form.querySelector('[name="password-repeat"]');
+    const isRegistration =
+      form.querySelector('[name="password-repeat"]') !== null;
 
-    if (repeat) {
-      repeat.setCustomValidity("");
+    const userData = isRegistration
+      ? {
+          name: formData.get("name"),
+          login: formData.get("login"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }
+      : {
+          login: formData.get("login"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+        };
+
+    const url = isRegistration
+      ? "http://localhost:5000/api/register"
+      : "http://localhost:5000/api/login";
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(userData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        alert(result.message || "Произошла ошибка");
+        return;
+      }
+
+      if (!isRegistration) {
+        localStorage.setItem("token", result.token);
+        localStorage.setItem("user", JSON.stringify(result.user));
+
+        window.location.href = "./profile.html";
+        return;
+      }
+      alert(result.message);
+
+      form.reset();
+      resetPasswordToggles(form);
+
+      const repeat = form.querySelector('[name="password-repeat"]');
+
+      if (repeat) {
+        repeat.setCustomValidity("");
+      }
+    } catch (error) {
+      console.error("Ошибка отправки формы:", error);
+      alert("Не удалось связаться с сервером");
     }
   });
 }
+
 
 /* Инициализация форм авторизации */
 function initAuthForms() {

@@ -50,7 +50,12 @@
                   </a>
                 </li>
                 <li class="main-nav__item main-nav__item--decoration">
-                  <a href="#">
+                  <a
+                    href="./pages/login.html"
+                    id="fav-link"
+                    data-login-url="./pages/login.html"
+                    data-fav-url="./pages/cart.html"
+                  >
                     <svg class="main-nav-icon" width="22" height="22">
                       <use
                         href="./assets/images/icons/header-sprite.svg#icon-cart"
@@ -63,7 +68,10 @@
             </nav>
             <a
               href="./pages/login.html"
-              class="button button--theme_light header-top__login"
+              class="main-nav__profile"
+              id="auth-link"
+              data-login-url="./pages/login.html"
+              data-profile-url="./pages/profile.html"
               >Войти</a
             >
           </div>

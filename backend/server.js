@@ -1,6 +1,8 @@
 const express = require("express");
 const cors = require("cors");
 const { Pool } = require("pg");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 require("dotenv").config();
 
 const app = express();
@@ -17,23 +19,191 @@ const pool = new Pool({
   password: process.env.DB_PASSWORD,
 });
 
-app.get("/api/health", async (req, res) => {
-  try {
-    const result = await pool.query("SELECT current_database() AS database");
+/* Проверка JWT-токена */
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(" ")[1];
 
-    res.json({
-      message: "Сервер работает",
-      database: result.rows[0].database,
+  if (!token) {
+    return res.status(401).json({
+      message: "Необходима авторизация",
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    req.user = decoded;
+
+    next();
+  } catch (error) {
+    return res.status(403).json({
+      message: "Недействительный или просроченный токен",
+    });
+  }
+}
+
+/* Проверка роли администратора */
+function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({
+      message: "Недостаточно прав доступа",
+    });
+  }
+
+  next();
+}
+
+/* Регистрация пользователя */
+app.post("/api/register", async (req, res) => {
+  const { name, login, email, password } = req.body;
+
+  if (!name || !login || !email || !password) {
+    return res.status(400).json({
+      message: "Заполните все обязательные поля",
+    });
+  }
+
+  if (password.length < 8) {
+    return res.status(400).json({
+      message: "Пароль должен содержать не менее 8 символов",
+    });
+  }
+
+  try {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedLogin = login.trim();
+
+    /* Проверка существования пользователя */
+    const existingUser = await pool.query(
+      `SELECT id FROM users
+             WHERE email = $1 OR login = $2`,
+      [normalizedEmail, normalizedLogin],
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({
+        message: "Пользователь с таким логином или email уже существует",
+      });
+    }
+
+    /* Хеширование пароля */
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const result = await pool.query(
+      `INSERT INTO users (name, login, email, password_hash)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id, name, login, email, role, created_at`,
+      [name.trim(), normalizedLogin, normalizedEmail, passwordHash],
+    );
+
+    res.status(201).json({
+      message: "Регистрация прошла успешно",
+      user: result.rows[0],
     });
   } catch (error) {
-    console.error("Ошибка подключения к БД:", error.message);
+    console.error("Ошибка регистрации:", error.message);
 
     res.status(500).json({
-      message: "Не удалось подключиться к базе данных",
+      message: "Не удалось зарегистрировать пользователя",
     });
   }
 });
 
+/* Авторизация пользователя */
+app.post("/api/login", async (req, res) => {
+  const { login, email, password } = req.body;
+
+  if (!login || !email || !password) {
+    return res.status(400).json({
+      message: "Заполните все поля",
+    });
+  }
+
+  try {
+    const normalizedLogin = login.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const result = await pool.query(
+      `SELECT id, name, login, email, password_hash, role
+     FROM users
+     WHERE login = $1 AND email = $2`,
+      [normalizedLogin, normalizedEmail],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        message: "Неверный email или пароль",
+      });
+    }
+
+    const user = result.rows[0];
+
+    const passwordMatch = await bcrypt.compare(password, user.password_hash);
+
+    if (!passwordMatch) {
+      return res.status(401).json({
+        message: "Неверный email или пароль",
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "24h" },
+    );
+
+    res.status(200).json({
+      message: "Авторизация прошла успешно",
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        login: user.login,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Ошибка авторизации:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось выполнить авторизацию",
+    });
+  }
+});
+
+/* Получение данных авторизованного пользователя */
+app.get("/api/me", authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, login, email, role, created_at
+       FROM users
+       WHERE id = $1`,
+      [req.user.id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        message: "Пользователь не найден",
+      });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error("Ошибка получения пользователя:", error.message);
+
+    res.status(500).json({
+      message: "Не удалось получить данные пользователя",
+    });
+  }
+});
+
+/* ------ */
 /* Получение всех товаров */
 app.get("/api/products", async (req, res) => {
   try {
@@ -118,9 +288,11 @@ app.get("/api/products/:id", async (req, res) => {
     });
   }
 });
+/* ------ */
 
+/* ------ */
 /* Создание нового товара */
-app.post("/api/products", async (req, res) => {
+app.post("/api/products", authenticateToken, requireAdmin, async (req, res) => {
   const {
     name,
     brand,
@@ -270,87 +442,91 @@ app.post("/api/products", async (req, res) => {
 });
 
 /* Редактирование товара */
-app.put("/api/products/:id", async (req, res) => {
-  const { id } = req.params;
+app.put(
+  "/api/products/:id",
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    const { id } = req.params;
 
-  const {
-    name,
-    brand,
-    price,
-    oldPrice = null,
-    discount = null,
-    image,
-    color = [],
-    material = [],
-    gender = [],
-    isSale = false,
-    category = [],
-  } = req.body;
+    const {
+      name,
+      brand,
+      price,
+      oldPrice = null,
+      discount = null,
+      image,
+      color = [],
+      material = [],
+      gender = [],
+      isSale = false,
+      category = [],
+    } = req.body;
 
-  if (!/^\d+$/.test(id)) {
-    return res.status(400).json({
-      message: "Некорректный ID товара",
-    });
-  }
-
-  if (!name || !brand || price === undefined || !image) {
-    return res.status(400).json({
-      message: "Заполните обязательные поля",
-    });
-  }
-
-  if (
-    !Array.isArray(category) ||
-    !Array.isArray(color) ||
-    !Array.isArray(material) ||
-    !Array.isArray(gender)
-  ) {
-    return res.status(400).json({
-      message: "Категории, цвета, материалы и пол должны быть массивами",
-    });
-  }
-
-  if (!Number.isFinite(Number(price)) || Number(price) < 0) {
-    return res.status(400).json({
-      message: "Цена должна быть неотрицательным числом",
-    });
-  }
-
-  let client;
-
-  try {
-    client = await pool.connect();
-
-    await client.query("BEGIN");
-
-    const existingProduct = await client.query(
-      "SELECT id FROM products WHERE id = $1",
-      [id],
-    );
-
-    if (existingProduct.rows.length === 0) {
-      await client.query("ROLLBACK");
-
-      return res.status(404).json({
-        message: "Товар не найден",
-      });
-    }
-
-    const categoryResult = await client.query(
-      "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
-      [category],
-    );
-
-    if (categoryResult.rows.length !== category.length) {
-      await client.query("ROLLBACK");
-
+    if (!/^\d+$/.test(id)) {
       return res.status(400).json({
-        message: "Одна или несколько категорий не найдены",
+        message: "Некорректный ID товара",
       });
     }
 
-    await client.query(
-      `
+    if (!name || !brand || price === undefined || !image) {
+      return res.status(400).json({
+        message: "Заполните обязательные поля",
+      });
+    }
+
+    if (
+      !Array.isArray(category) ||
+      !Array.isArray(color) ||
+      !Array.isArray(material) ||
+      !Array.isArray(gender)
+    ) {
+      return res.status(400).json({
+        message: "Категории, цвета, материалы и пол должны быть массивами",
+      });
+    }
+
+    if (!Number.isFinite(Number(price)) || Number(price) < 0) {
+      return res.status(400).json({
+        message: "Цена должна быть неотрицательным числом",
+      });
+    }
+
+    let client;
+
+    try {
+      client = await pool.connect();
+
+      await client.query("BEGIN");
+
+      const existingProduct = await client.query(
+        "SELECT id FROM products WHERE id = $1",
+        [id],
+      );
+
+      if (existingProduct.rows.length === 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          message: "Товар не найден",
+        });
+      }
+
+      const categoryResult = await client.query(
+        "SELECT id, slug FROM categories WHERE slug = ANY($1::text[])",
+        [category],
+      );
+
+      if (categoryResult.rows.length !== category.length) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          message: "Одна или несколько категорий не найдены",
+        });
+      }
+
+      await client.query(
+        `
             UPDATE products
             SET
                 name = $1,
@@ -365,39 +541,40 @@ app.put("/api/products/:id", async (req, res) => {
                 is_sale = $10
             WHERE id = $11;
         `,
-      [
-        name,
-        brand,
-        price,
-        oldPrice,
-        discount,
-        image,
-        color,
-        material,
-        gender,
-        isSale,
-        id,
-      ],
-    );
+        [
+          name,
+          brand,
+          price,
+          oldPrice,
+          discount,
+          image,
+          color,
+          material,
+          gender,
+          isSale,
+          id,
+        ],
+      );
 
-    await client.query("DELETE FROM product_categories WHERE product_id = $1", [
-      id,
-    ]);
-
-    const categoryIds = categoryResult.rows.map((item) => item.id);
-
-    if (categoryIds.length > 0) {
       await client.query(
-        `
+        "DELETE FROM product_categories WHERE product_id = $1",
+        [id],
+      );
+
+      const categoryIds = categoryResult.rows.map((item) => item.id);
+
+      if (categoryIds.length > 0) {
+        await client.query(
+          `
                 INSERT INTO product_categories (product_id, category_id)
                 SELECT $1, unnest($2::int[]);
             `,
-        [id, categoryIds],
-      );
-    }
+          [id, categoryIds],
+        );
+      }
 
-    const updatedProduct = await client.query(
-      `
+      const updatedProduct = await client.query(
+        `
             SELECT
                 p.id,
                 p.name,
@@ -420,63 +597,70 @@ app.put("/api/products/:id", async (req, res) => {
             WHERE p.id = $1
             GROUP BY p.id;
         `,
-      [id],
-    );
+        [id],
+      );
 
-    await client.query("COMMIT");
+      await client.query("COMMIT");
 
-    res.json(updatedProduct.rows[0]);
-  } catch (error) {
-    if (client) {
-      await client.query("ROLLBACK");
+      res.json(updatedProduct.rows[0]);
+    } catch (error) {
+      if (client) {
+        await client.query("ROLLBACK");
+      }
+
+      console.error("Ошибка редактирования товара:", error.message);
+
+      res.status(500).json({
+        message: "Не удалось обновить товар",
+      });
+    } finally {
+      if (client) {
+        client.release();
+      }
     }
-
-    console.error("Ошибка редактирования товара:", error.message);
-
-    res.status(500).json({
-      message: "Не удалось обновить товар",
-    });
-  } finally {
-    if (client) {
-      client.release();
-    }
-  }
-});
+  },
+);
 
 /* Удаление товара */
-app.delete("/api/products/:id", async (req, res) => {
-  const { id } = req.params;
+app.delete(
+  "/api/products/:id",
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    const { id } = req.params;
 
-  if (!/^\d+$/.test(id)) {
-    return res.status(400).json({
-      message: "Некорректный ID товара",
-    });
-  }
-
-  try {
-    const result = await pool.query(
-      "DELETE FROM products WHERE id = $1 RETURNING id, name",
-      [id],
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        message: "Товар не найден",
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({
+        message: "Некорректный ID товара",
       });
     }
 
-    res.json({
-      message: "Товар успешно удалён",
-      product: result.rows[0],
-    });
-  } catch (error) {
-    console.error("Ошибка удаления товара:", error.message);
+    try {
+      const result = await pool.query(
+        "DELETE FROM products WHERE id = $1 RETURNING id, name",
+        [id],
+      );
 
-    res.status(500).json({
-      message: "Не удалось удалить товар",
-    });
-  }
-});
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          message: "Товар не найден",
+        });
+      }
+
+      res.json({
+        message: "Товар успешно удалён",
+        product: result.rows[0],
+      });
+    } catch (error) {
+      console.error("Ошибка удаления товара:", error.message);
+
+      res.status(500).json({
+        message: "Не удалось удалить товар",
+      });
+    }
+  },
+);
+/* ------ */
 
 /* Получение всех категорий */
 app.get("/api/categories", async (req, res) => {

@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="../assets/favicon.ico" />
     <link rel="stylesheet" href="../styles/reset.css" />
     <link rel="stylesheet" href="../styles/base.css" />
     <link rel="stylesheet" href="../styles/components.css" />
@@ -29,9 +30,7 @@
             </button>
             <nav class="main-nav" aria-label="Основное меню верхней панели">
               <ul class="main-nav__list">
-                <li
-                  class="main-nav__item main-nav__item--decoration"
-                >
+                <li class="main-nav__item main-nav__item--decoration">
                   <a href="catalog.html">Каталог</a>
                 </li>
                 <li class="main-nav__item">
@@ -45,7 +44,7 @@
                   </a>
                 </li>
                 <li class="main-nav__item main-nav__item--decoration">
-                  <a href="#">
+                  <a href="./cart.html">
                     <svg class="main-nav-icon" width="22" height="22">
                       <use
                         href="../assets/images/icons/header-sprite.svg#icon-cart"
@@ -56,11 +55,7 @@
                 </li>
               </ul>
             </nav>
-            <a
-              href="./profile.html"
-              class="main-nav__profile"
-              >Профиль</a
-            >
+            <a href="./profile.html" class="main-nav__profile">Профиль </a>
           </div>
         </div>
       </div>
@@ -101,49 +96,59 @@
     </header>
     <main class="main">
       <div class="container profile-container">
-          <section class="menu">
-            <h3>Настройки аккаунта</h3>
-            <ul class="menu-list">
-              <li class="menu-list__item">
-                <button type="button" class="menu-action">
-                  Изменить личные данные
-                </button>
+        <section class="menu">
+          <h3>Настройки аккаунта</h3>
+          <ul class="menu-list">
+            <li class="menu-list__item">
+              <button type="button" class="menu-action">
+                Изменить личные данные
+              </button>
+            </li>
+            <li class="menu-list__item">
+              <button type="button" class="menu-action">Изменить пароль</button>
+            </li>
+            <li class="menu-list__item">
+              <button type="submit" class="menu-action" id="logout-button">
+                Выйти из аккаунта
+              </button>
+            </li>
+          </ul>
+          <button type="submit" class="del-accaunt" id="delate-button">
+            Удалить аккаунт
+          </button>
+        </section>
+        <section class="data">
+          <div class="data-user">
+            <div class="container-image"></div>
+            <div class="data-user__content">
+              <p class="user-login" id="profile-login">UserLogin</p>
+              <small class="user-mail" id="profile-email"
+                >name@example.com</small
+              >
+            </div>
+          </div>
+          <div class="data-main">
+            <h3>Данные пользователя</h3>
+            <ul class="data-main__list">
+              <li class="data-main__item">
+                <h4>Имя пользователя</h4>
+                <small class="user-name" id="profile-name">User Name</small>
               </li>
-              <li class="menu-list__item">
-                <button type="button" class="menu-action">Изменить пароль</button>
+              <li class="data-main__item">
+                <h4>Логин</h4>
+                <small class="user-name" id="profile-login-value"
+                  >UserLogin</small
+                >
               </li>
-              <li class="menu-list__item">
-                <button type="submit" class="menu-action">Выйти из аккаунта</button>
+              <li class="data-main__item">
+                <h4>Электронная почта</h4>
+                <small class="user-mail" id="profile-email-value"
+                  >name@example.com</small
+                >
               </li>
             </ul>
-            <button type="submit" class="del-accaunt">Удалить аккаунт</button>
-          </section>
-          <section class="data">
-            <div class="data-user">
-              <div class="container-image"></div>
-              <div class="data-user__content">
-                <p class="user-login">UserLogin</p>
-                <small class="user-mail">name@example.com</small>
-              </div>
-            </div>
-            <div class="data-main">
-              <h3>Данные пользователя</h3>
-              <ul class="data-main__list">
-                <li class="data-main__item">
-                  <h4>Имя пользователя</h4>
-                  <small class="user-name">User Name</small>
-                </li>
-                <li class="data-main__item">
-                  <h4>Логин</h4>
-                  <small class="user-name">UserLogin</small>
-                </li>
-                <li class="data-main__item">
-                  <h4>Электронная почта</h4>
-                  <small class="user-mail">name@example.com</small>
-                </li>
-              </ul>
-            </div>
-          </section>
+          </div>
+        </section>
       </div>
     </main>
     <footer class="footer">
@@ -232,5 +237,7 @@
         </div>
       </div>
     </footer>
+    <script src="../scripts/common.js"></script>
+    <script src="../scripts/profile.js"></script>
   </body>
 </html>
