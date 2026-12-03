@@ -53,6 +53,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
 
+      sessionStorage.removeItem("editingOrderId");
+      sessionStorage.removeItem("editingOrderItems");
+
       window.location.href = "./login.html";
     });
   } catch (error) {

@@ -101,11 +101,20 @@
               </template>
             </div>
             <!-- заказы -->
-            <div
-              class="orders-panel"
-              id="orders-panel"
-              data-content="orders"
-            ></div>
+            <div class="orders-panel" id="orders-panel" data-content="orders">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th scope="col">№</th>
+                    <th scope="col">Пользователь</th>
+                    <th scope="col">Состав заказа</th>
+                    <th scope="col">Итого</th>
+                    <th scope="col">Статус заказа</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-list"></tbody>
+              </table>
+            </div>
           </div>
         </main>
         <!-- Модальное окно добавления товара -->
@@ -350,5 +359,6 @@
     <script src="../scripts/admin.js"></script>
     <script type="module" src="../scripts/products.js"></script>
     <script type="module" src="../scripts/product-form.js"></script>
+    <script type="module" src="../scripts/admin-orders.js"></script>
   </body>
 </html>

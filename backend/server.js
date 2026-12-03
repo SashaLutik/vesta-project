@@ -1126,6 +1126,104 @@ app.put("/api/orders/:id", authenticateToken, async (req, res) => {
 });
 /* ------ */
 
+/* ------ */
+/* Получение всех заказов для админ-панели */
+app.get(
+  "/api/admin/orders",
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          o.id,
+          o.total_price,
+          o.status,
+          o.created_at,
+          u.name AS user_name,
+          u.login AS user_login,
+          u.email AS user_email,
+          COALESCE(
+            json_agg(
+              json_build_object(
+                'id', p.id,
+                'name', p.name,
+                'brand', p.brand,
+                'image', p.image,
+                'price', oi.price_at_purchase
+              )
+            ) FILTER (WHERE p.id IS NOT NULL),
+            '[]'::json
+          ) AS items
+        FROM orders o
+        JOIN users u ON o.user_id = u.id
+        LEFT JOIN order_items oi ON o.id = oi.order_id
+        LEFT JOIN products p ON oi.product_id = p.id
+        GROUP BY o.id, u.id
+        ORDER BY o.created_at DESC;
+      `);
+
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Ошибка получения всех заказов:", error.message);
+
+      res.status(500).json({
+        message: "Не удалось получить список заказов",
+      });
+    }
+  },
+);
+
+/* Изменение статуса заказа администратором */
+app.patch(
+  "/api/admin/orders/:id/status",
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+
+      const allowedStatuses = [
+        "Ожидает подтверждения",
+        "Подтверждён",
+        "Отменён",
+      ];
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          message: "Недопустимый статус заказа",
+        });
+      }
+
+      const result = await pool.query(
+        `UPDATE orders
+         SET status = $1
+         WHERE id = $2
+         RETURNING id, status`,
+        [status, id],
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          message: "Заказ не найден",
+        });
+      }
+
+      res.json({
+        message: "Статус заказа успешно изменён",
+        order: result.rows[0],
+      });
+    } catch (error) {
+      console.error("Ошибка изменения статуса заказа:", error.message);
+      res.status(500).json({
+        message: "Не удалось изменить статус заказа",
+      });
+    }
+  },
+);
+/* ------ */
+
 /* Запуск */
 const PORT = process.env.PORT || 5000;
 

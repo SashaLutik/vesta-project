@@ -133,3 +133,57 @@
 .add-card span {
   font-size: 18px;
 }
+
+/* заказы */
+[data-content="orders"] {
+  display: none;
+}
+.orders-panel {
+  background: var(--color-primary);
+  border: 1px solid #0000006f;
+  border-radius: 8px;
+  overflow: clip;
+  overflow-x: auto;
+}
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  table-layout: auto;
+  min-width: 600px;
+}
+.orders-table p{
+  font-size: 15px;
+  font-weight: 400;
+}
+.orders-table th {
+  padding: var(--space-md);
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid #0000006f;
+  border-right: 1px solid #0000006f;
+  white-space: nowrap;
+}
+.orders-table td {
+  padding: var(--space-md);
+  border-bottom: 1px solid #0000006f;
+  border-right: 1px solid #0000006f;
+  vertical-align: middle;
+}
+.orders-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+
+.orders-table td:nth-child(2) {
+  word-break: break-word;
+}
+.orders-table select{
+  background-color: var(--color-primary);
+  padding: var(--space-md);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.orders-table option{
+  cursor: pointer;
+}

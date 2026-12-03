@@ -5,6 +5,9 @@ const token = localStorage.getItem("token");
 const user = localStorage.getItem("user");
 
 if (!token || !user) {
+  sessionStorage.removeItem("editingOrderId");
+  sessionStorage.removeItem("editingOrderItems");
+
   window.location.replace("./login.html");
 }
 
